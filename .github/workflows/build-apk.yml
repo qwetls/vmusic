@@ -116,8 +116,14 @@ jobs:
           VERSION_NAME: ${{ steps.apk.outputs.version }}
         run: |
           cat > RELEASE_NOTES.md <<'EOF'
-          ## vmusic v3.9.14 — V² logo in-app & notifications
+          ## vmusic v3.10.0 — Similar next tracks & Tentang Kami
 
+          - **Lagu berikutnya kini dipilih algoritma kemiripan**:
+            - Begitu antrean mau habis, app menilai sendiri tiap calon lagu dari radio dan trending, bukan sekadar ikut urutan server: artis sama, kata judul yang nyambung, durasi yang dekat, lagu favorit dan yang baru diputar diberi bobot; lagu yang barusan diputar diturunkan nilainya supaya tidak keulang, dan artis yang sama tidak dibiarkan beruntun. Daftar "Similar songs" di pemutar memakai urutan yang sama dengan antrean.
+          - **Tentang Kami di Settings**:
+            - Bagian Tentang di Settings kini punya baris "Tentang Kami" (subtitle XEY Labs) yang membuka dialog singkat tentang pembuat vmusic: XEY Labs, lab teknologi di bawah Xey Company. Teks tersedia dalam Bahasa Indonesia dan Inggris mengikuti bahasa app.
+          - **Label widget kotak kini "VMUSIC"**:
+            - Teks "KURO STUDIO" yang tersisa di widget kotak diganti jadi "VMUSIC", supaya tidak ada lagi nama Kuro di dalam app.
           - **Ikon kecil notifikasi kini dimuat ulang (perbaikan cache)**:
             - ID notifikasi media diganti (1001 → 1002) supaya sistem memuat ikon kecil V² dari awal, bukan menampilkan ikon lama yang tersimpan di cache. Tidak ada perubahan lain pada notifikasi.
           - **Logo V² kini di dalam app dan notifikasi**:
@@ -171,7 +177,7 @@ jobs:
             "${{ steps.apk.outputs.arm32_path }}.sha256" \
             "${{ steps.apk.outputs.debug_path }}" \
             "${{ steps.apk.outputs.debug_path }}.sha256" \
-            --title "vmusic $RELEASE_TAG (V² logo in-app & notifications)" \
+            --title "vmusic $RELEASE_TAG (Similar next tracks & Tentang Kami)" \
             --notes-file RELEASE_NOTES.md \
             --latest
 
