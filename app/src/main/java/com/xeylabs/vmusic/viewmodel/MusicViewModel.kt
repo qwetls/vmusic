@@ -31,6 +31,7 @@ import com.xeylabs.vmusic.data.cache.UiSnapshot
 import com.xeylabs.vmusic.data.cache.UiStateCache
 import com.xeylabs.vmusic.data.offline.OfflineMusicManager
 import com.xeylabs.vmusic.data.player.PlayerQueueManager
+import com.xeylabs.vmusic.data.player.SimilarTracksEngine
 import com.xeylabs.vmusic.data.settings.AudioSubQuality
 import com.xeylabs.vmusic.data.remote.MusicRepository
 import com.xeylabs.vmusic.service.PlaybackService
@@ -347,6 +348,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         queueManager.clearUpcomingQueue()
     }
 
+    private fun similarContext(): SimilarTracksEngine.SimilarContext {
+        return SimilarTracksEngine.SimilarContext(
+            favoriteIds = _favorites.value.mapTo(HashSet()) { it.id },
+            recentIds = recentlyPlayed.value.map { it.id },
+            queueArtist = queueManager.queueState.value.lastOrNull()?.artist
+        )
+    }
+
     private fun appendRadioTracks(candidates: List<Track>) {
         if (candidates.isEmpty()) return
         val currentQ = queueManager.queueState.value
@@ -362,7 +371,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             fresh.add(cand)
         }
         if (fresh.isNotEmpty()) {
-            fresh.forEach { queueManager.addToQueue(it) }
+            val seed = queueManager.currentTrack.value
+            val ordered = if (seed != null) SimilarTracksEngine.rank(seed, fresh, similarContext()) else fresh
+            ordered.forEach { queueManager.addToQueue(it) }
         }
     }
 
@@ -475,7 +486,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1800L)
                 val radioTracks = repository.getRadioTracks(track.id)
                 if (radioTracks.isNotEmpty()) {
-                    _relatedTracks.value = radioTracks
+                    _relatedTracks.value = SimilarTracksEngine.rank(track, radioTracks, similarContext())
                     val remaining = queueManager.queueState.value.size - queueManager.currentIndex.value
                     if (queueManager.queueState.value.size <= 2 || remaining <= 3) {
                         appendRadioTracks(radioTracks)

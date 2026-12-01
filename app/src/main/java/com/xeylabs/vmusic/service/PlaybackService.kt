@@ -52,6 +52,7 @@ import com.xeylabs.vmusic.MainActivity
 import com.xeylabs.vmusic.R
 import com.xeylabs.vmusic.data.model.Track
 import com.xeylabs.vmusic.data.player.PlayerQueueManager
+import com.xeylabs.vmusic.data.player.SimilarTracksEngine
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -919,6 +920,23 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun similarContext(): SimilarTracksEngine.SimilarContext {
+        val favoriteIds = HashSet<String>()
+        runCatching {
+            val prefs = getSharedPreferences("vmusic_favorites", Context.MODE_PRIVATE)
+            val raw = JsonBackupPrefs.readJsonArray(prefs, "fav_list") ?: return@runCatching
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { favoriteIds.add(it) }
+            }
+        }
+        return SimilarTracksEngine.SimilarContext(
+            favoriteIds = favoriteIds,
+            recentIds = HistoryStore.getInstance(this).recentlyPlayed.value.map { it.id },
+            queueArtist = PlayerQueueManager.queueState.value.lastOrNull()?.artist
+        )
+    }
+
     private fun appendUniqueRadioTracks(candidates: List<Track>) {
         if (candidates.isEmpty()) return
         val currentQ = PlayerQueueManager.queueState.value
@@ -933,7 +951,9 @@ class PlaybackService : MediaSessionService() {
                 tk.isEmpty() || existingTitles.add(tk)
             }
         }
-        uniqueRadio.forEach { PlayerQueueManager.addToQueue(it) }
+        val seed = PlayerQueueManager.currentTrack.value
+        val ordered = if (seed != null) SimilarTracksEngine.rank(seed, uniqueRadio, similarContext()) else uniqueRadio
+        ordered.forEach { PlayerQueueManager.addToQueue(it) }
     }
 
     private fun playTrack(track: Track) {
