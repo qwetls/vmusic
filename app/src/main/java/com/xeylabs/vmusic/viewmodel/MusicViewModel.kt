@@ -366,7 +366,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (seenIds.add(track.id)) pool.add(track)
         }
         _favorites.value.forEach { addTrack(it) }
-        recentlyPlayed.value.take(30).forEach { addTrack(it) }
         offlineTracks.value.take(50).forEach { addTrack(it.track) }
         return pool
     }

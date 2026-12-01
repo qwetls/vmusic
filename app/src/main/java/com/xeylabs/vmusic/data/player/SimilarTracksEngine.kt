@@ -9,7 +9,11 @@ import kotlin.math.min
  * SimilarTracksEngine ranks the next-track candidate list by how similar each
  * candidate is to the track that is playing now. Candidates come from two
  * sources: YouTube Music Automix Radio (or the trending fallback) and the
- * user's own library (favorites, recently played, downloaded tracks). Scoring
+ * user's own library (favorites and downloaded tracks). Recently played
+ * tracks are deliberately NOT a source: the recent list gets polluted by
+ * unfamiliar radio tracks the player itself queued, and re-seeding from it
+ * would keep those strangers coming back. Recents are used only for the
+ * anti-repeat penalty below. Scoring
  * is fully on-device and deterministic: the same seed, candidates and
  * context always produce the same order.
  *
@@ -23,9 +27,8 @@ import kotlin.math.min
  *           single, music, song).
  *   Duration: candidate within 20 percent of the seed duration +10, else
  *           within 30 seconds +5. Only when both durations are above zero.
- *   Favorites and recents: candidate is a favorite +20; candidate id appears
- *           in the recent list +10; candidate is in the downloaded
- *           collection +10.
+ *   Favorites and downloads: candidate is a favorite +20; candidate is in
+ *           the downloaded collection +10.
  *   Server order: +max(0, 10 - radioPosition), so YouTube's own Automix
  *           order still counts a little and breaks ties toward the server.
  *           Library tracks carry NO_SERVER_POSITION, so they never receive
@@ -104,9 +107,6 @@ object SimilarTracksEngine {
 
         if (candidate.id in context.favoriteIds) {
             total += 20
-        }
-        if (candidate.id in context.recentIds) {
-            total += 10
         }
         if (candidate.id in context.downloadedIds) {
             total += 10

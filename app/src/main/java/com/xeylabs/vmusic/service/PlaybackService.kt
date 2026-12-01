@@ -966,7 +966,6 @@ class PlaybackService : MediaSessionService() {
             if (seenIds.add(track.id)) pool.add(track)
         }
         favoriteTracks.forEach { addTrack(it) }
-        HistoryStore.getInstance(this).recentlyPlayed.value.take(30).forEach { addTrack(it) }
         OfflineMusicManager.getInstance(this).offlineTracks.value.take(50).forEach { addTrack(it.track) }
         return pool
     }
