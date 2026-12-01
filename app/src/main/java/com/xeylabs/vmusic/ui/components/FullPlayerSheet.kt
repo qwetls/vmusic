@@ -99,6 +99,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -137,6 +138,10 @@ import com.xeylabs.vmusic.ui.theme.Typography
 import com.xeylabs.vmusic.ui.theme.rememberDynamicDominantColor
 import com.xeylabs.vmusic.viewmodel.MusicViewModel
 import kotlinx.coroutines.delay
+
+private val LuxuryGold = Color(0xFFD4AF37)
+private val LuxuryGoldLight = Color(0xFFE8C874)
+private val LuxuryGoldDeep = Color(0xFFB8912A)
 
 @Composable
 fun FullPlayerSheet(
@@ -237,8 +242,8 @@ fun FullPlayerSheet(
     val dominantColor = rememberDynamicDominantColor(track.thumbnailUrlForDisplay(768))
     val baseBg = colors.background
     val ambientGradient = remember(dominantColor, baseBg, colors.isDark) {
-        val topWeight = if (colors.isDark) 0.42f else 0.22f
-        val midWeight = if (colors.isDark) 0.16f else 0.08f
+        val topWeight = if (colors.isDark) 0.55f else 0.30f
+        val midWeight = if (colors.isDark) 0.24f else 0.12f
         val topTint = androidx.compose.ui.graphics.lerp(baseBg, dominantColor, topWeight)
         val midTint = androidx.compose.ui.graphics.lerp(baseBg, dominantColor, midWeight)
         Brush.verticalGradient(
@@ -338,6 +343,19 @@ fun FullPlayerSheet(
             .background(ambientGradient)
             .nestedScroll(nestedScrollConnection)
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(560.dp)
+                .background(
+                    Brush.radialGradient(
+                        0.0f to dominantColor.copy(alpha = 0.32f),
+                        0.6f to dominantColor.copy(alpha = 0.10f),
+                        1.0f to Color.Transparent
+                    )
+                )
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -496,12 +514,18 @@ fun FullPlayerSheet(
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
                             .aspectRatio(1f)
+                            .shadow(
+                                28.dp,
+                                RoundedCornerShape(24.dp),
+                                ambientColor = dominantColor.copy(alpha = 0.55f),
+                                spotColor = dominantColor.copy(alpha = 0.55f)
+                            )
                             .graphicsLayer {
                                 translationX = animatedArtworkX * 0.55f
                             }
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(colors.card)
-                            .border(1.dp, colors.border.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.border.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                             .pointerInput(track.id) {
                                 detectTapGestures(
                                     onDoubleTap = {
@@ -609,14 +633,14 @@ fun FullPlayerSheet(
                         Icon(
                             painter = painterResource(R.drawable.ic_vspatial),
                             contentDescription = stringResource(R.string.player_effects),
-                            tint = colors.accent,
+                            tint = LuxuryGold,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = stringResource(R.string.player_effects),
                             style = Typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent
+                            color = LuxuryGold
                         )
                     }
                 }
@@ -649,8 +673,9 @@ fun FullPlayerSheet(
                                 Text(
                                     text = animatedTrack.title,
                                     style = Typography.headlineMedium.copy(
-                                        fontSize = 23.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.5.sp
                                     ),
                                     color = colors.textPrimary,
                                     maxLines = 1,
@@ -670,9 +695,9 @@ fun FullPlayerSheet(
                                 text = animatedTrack.artist,
                                 style = Typography.titleMedium.copy(
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Normal
                                 ),
-                                color = colors.textMuted,
+                                color = colors.textMuted.copy(alpha = 0.8f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -698,8 +723,8 @@ fun FullPlayerSheet(
                             modifier = Modifier
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(colors.card.copy(alpha = 0.92f))
-                                .border(1.dp, colors.border.copy(alpha = 0.55f), RoundedCornerShape(18.dp)),
+                                .background(colors.textPrimary.copy(alpha = 0.08f))
+                                .border(1.dp, colors.textPrimary.copy(alpha = 0.18f), RoundedCornerShape(18.dp)),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
@@ -745,7 +770,7 @@ fun FullPlayerSheet(
                                 modifier = Modifier
                                     .width(1.dp)
                                     .height(18.dp)
-                                    .background(colors.border)
+                                    .background(colors.textPrimary.copy(alpha = 0.15f))
                             )
                             Box(
                                 modifier = Modifier
@@ -909,8 +934,15 @@ fun FullPlayerSheet(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
+                            .shadow(
+                                24.dp,
+                                CircleShape,
+                                ambientColor = LuxuryGold.copy(alpha = 0.45f),
+                                spotColor = LuxuryGold.copy(alpha = 0.45f)
+                            )
                             .clip(CircleShape)
-                            .background(colors.textPrimary),
+                            .background(colors.textPrimary)
+                            .border(2.dp, LuxuryGold, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isLoading) {
@@ -1144,10 +1176,10 @@ private fun YtmActionPill(
         modifier = Modifier
             .height(36.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (isActive) colors.accent else colors.card.copy(alpha = 0.9f))
+            .background(if (isActive) LuxuryGold else colors.textPrimary.copy(alpha = 0.08f))
             .border(
                 1.dp,
-                if (isActive) colors.accent else colors.border.copy(alpha = 0.6f),
+                if (isActive) LuxuryGold else colors.textPrimary.copy(alpha = 0.18f),
                 RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
@@ -1158,14 +1190,14 @@ private fun YtmActionPill(
             Icon(
                 painter = painter,
                 contentDescription = label,
-                tint = if (isActive) colors.background else colors.textPrimary,
+                tint = if (isActive) PureBlack else colors.textPrimary,
                 modifier = Modifier.size(16.dp)
             )
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (isActive) colors.background else colors.textPrimary,
+                tint = if (isActive) PureBlack else colors.textPrimary,
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -1173,7 +1205,7 @@ private fun YtmActionPill(
         Text(
             text = label,
             style = Typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (isActive) colors.background else colors.textPrimary,
+            color = if (isActive) PureBlack else colors.textPrimary,
             maxLines = 1,
             softWrap = false
         )
@@ -1488,7 +1520,7 @@ fun PlayerScrubber(
     val colors = VmusicAppTheme.colors
 
     val barHeight by animateDpAsState(
-        targetValue = if (isDragging) 11.dp else 6.5.dp,
+        targetValue = if (isDragging) 8.dp else 4.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -1518,8 +1550,33 @@ fun PlayerScrubber(
                         .fillMaxWidth(displayProgress.coerceIn(0f, 1f))
                         .height(barHeight)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(colors.textPrimary)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(LuxuryGoldDeep, LuxuryGold, LuxuryGoldLight)
+                            )
+                        )
                 )
+                if (displayProgress > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(displayProgress.coerceIn(0f, 1f))
+                            .height(barHeight),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .shadow(
+                                    10.dp,
+                                    CircleShape,
+                                    ambientColor = LuxuryGold.copy(alpha = 0.7f),
+                                    spotColor = LuxuryGold.copy(alpha = 0.7f)
+                                )
+                                .clip(CircleShape)
+                                .background(LuxuryGold)
+                        )
+                    }
+                }
             }
             Slider(
                 value = displayProgress,
@@ -1532,7 +1589,7 @@ fun PlayerScrubber(
                     isDragging = false
                 },
                 colors = SliderDefaults.colors(
-                    thumbColor = if (isDragging) colors.textPrimary else Color.Transparent,
+                    thumbColor = Color.Transparent,
                     activeTrackColor = Color.Transparent,
                     inactiveTrackColor = Color.Transparent
                 ),

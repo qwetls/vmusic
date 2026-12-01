@@ -116,7 +116,12 @@ jobs:
           VERSION_NAME: ${{ steps.apk.outputs.version }}
         run: |
           cat > RELEASE_NOTES.md <<'EOF'
-          ## vmusic v3.11.0 — In-app update download
+          ## vmusic v3.12.0 — Full player mewah + antrean dari lagu favorit
+
+          - **Full player kini mewah**:
+            - Background kini menyala dari warna sampul lagu yang sedang diputar (gradient + glow lembut di belakang artwork), bukan lagi hitam datar. Aksen emas champagne menggantikan ungu di badge V-Spatial, pill aksi yang aktif, progress bar, dan cincin tombol play yang kini bercahaya. Judul lagu lebih besar dengan jarak huruf lebih lebar, nama artis dibuat lebih redup supaya hierarki jelas. Pill aksi (Save, Download, Share, Radio, V-Spatial) kini kaca tembus pandang dengan border tipis. Progress bar lebih tipis dengan isian gradient emas dan titik menyala di ujungnya; artwork bersudut lebih bulat dengan bayangan lembut warna sampul, seperti kartu mengambang.
+          - **Antrean lagu berikutnya kini dari lagu favorit dan download**:
+            - Lagu berikutnya tidak lagi cuma ikut urutan radio YouTube: lagu favorit dan lagu download/offline kini ikut jadi calon, supaya antrean terasa familiar. Lagu terakhir diputar sengaja tidak dipakai sebagai calon, karena kadang player memutar lagu yang tidak dikenal dan lagu itu lalu keulang lagi. Riwayat hanya dipakai untuk menghukum 20 lagu terakhir supaya tidak keulang. Daftar "Similar songs" ikut aturan yang sama.
 
           - **Update kini diunduh di dalam app**:
             - Dialog update tidak lagi melempar unduhan ke DownloadManager sistem: ketuk "Perbarui", dialog tetap terbuka dengan bar progres dan persen yang berjalan, lalu APK diverifikasi sidik digital SHA-256-nya sebelum tombol "Pasang Sekarang" muncul. Kalau izin pasang dari sumber tak dikenal belum nyala, dialog memberi tombol ke pengaturannya; kalau unduhan gagal, ada tombol coba lagi.
