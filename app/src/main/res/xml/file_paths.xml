@@ -10,4 +10,8 @@
     <external-path
         name="external_downloads"
         path="Download" />
+    <!-- In-app update downloads go to cacheDir/updates and are installed via FileProvider. -->
+    <cache-path
+        name="cache_updates"
+        path="updates/" />
 </paths>

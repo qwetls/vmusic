@@ -1,20 +1,14 @@
 package com.xeylabs.vmusic.data.update
 
 import android.Manifest
-import android.app.ActivityManager
-import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -40,12 +34,11 @@ data class UpdateInfo(
     val releasePageUrl: String
 )
 
+class UpdateException(message: String) : Exception(message)
+
 class UpdateManager private constructor(private val context: Context) {
 
     private val httpClient = com.xeylabs.vmusic.data.remote.HttpClientProvider.baseClient
-
-    @Volatile
-    private var activeDownloadReceiver: BroadcastReceiver? = null
 
     companion object {
         private const val TAG = "VmusicUpdateManager"
@@ -253,142 +246,64 @@ class UpdateManager private constructor(private val context: Context) {
             .trim()
     }
 
-    /**
-     * Downloads the APK file using Android's native DownloadManager.
-     * When completed, verifies the download and prompts the package installer.
-     */
-    fun startDownloadAndInstall(updateInfo: UpdateInfo) {
-        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        if (downloadManager == null) {
-            Log.e(TAG, "DownloadManager unavailable")
-            return
-        }
-        val uri = Uri.parse(updateInfo.downloadUrl)
-
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        if (downloadDir == null) {
-            Log.e(TAG, "External files dir unavailable; cannot download update")
-            return
-        }
-        val destinationFile = File(downloadDir, updateInfo.apkFileName)
-        if (destinationFile.exists()) {
-            destinationFile.delete()
-        }
-
-        val request = try {
-            DownloadManager.Request(uri)
-                .setTitle(context.getString(R.string.update_download_title, updateInfo.versionName))
-                .setDescription(context.getString(R.string.update_download_desc))
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, updateInfo.apkFileName)
-                .setMimeType("application/vnd.android.package-archive")
-        } catch (e: Exception) {
-            Log.e(TAG, "Invalid update download URL: ${e.message}")
-            openDownloadPage(updateInfo.downloadUrl)
-            return
-        }
-
-        val downloadIdRef = java.util.concurrent.atomic.AtomicLong(-1L)
-        val onComplete = object : BroadcastReceiver() {
-            override fun onReceive(ctxt: Context, intent: Intent) {
-                val expectedId = downloadIdRef.get()
-                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                if (expectedId <= 0L || id != expectedId) return
-                try {
-                    if (!isDownloadSuccessful(downloadManager, expectedId) ||
-                        !destinationFile.exists() ||
-                        destinationFile.length() <= 0L
-                    ) {
-                        Log.w(TAG, "Update download did not complete successfully")
-                        showDownloadFailedNotification()
-                        return
+    suspend fun downloadUpdate(info: UpdateInfo, onProgress: (Float) -> Unit): File =
+        withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
+            val destination = File(dir, info.apkFileName)
+            if (destination.exists()) destination.delete()
+            val request = Request.Builder()
+                .url(info.downloadUrl)
+                .header("User-Agent", "vmusic-Android-App")
+                .build()
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw UpdateException("Unduhan gagal (server menjawab ${response.code}).")
                     }
-                    val expectedHash = updateInfo.expectedSha256
-                    val actualHash = computeSha256Hex(destinationFile)
-                    if (expectedHash.isNullOrBlank() || actualHash == null ||
-                        !actualHash.equals(expectedHash, ignoreCase = true)
-                    ) {
-                        Log.w(TAG, "Update checksum mismatch or unavailable; refusing install")
-                        try {
-                            destinationFile.delete()
-                        } catch (_: Exception) {}
-                        showVerificationFailedNotification(updateInfo)
-                        return
-                    }
-                    if (hasInstallPermission()) {
-                        showInstallNotification(updateInfo, destinationFile)
-                        if (isAppForeground()) installApk(destinationFile)
-                    } else {
-                        showInstallPermissionNotification(destinationFile)
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to launch installer/notification: ${e.message}")
-                } finally {
-                    try {
-                        context.unregisterReceiver(this)
-                    } catch (_: Exception) {}
-                    if (activeDownloadReceiver === this) {
-                        activeDownloadReceiver = null
+                    val body = response.body
+                        ?: throw UpdateException("Unduhan gagal (tidak ada data).")
+                    val total = body.contentLength()
+                    var downloaded = 0L
+                    body.byteStream().use { input ->
+                        java.io.FileOutputStream(destination).use { output ->
+                            val buffer = ByteArray(8192)
+                            var read: Int
+                            while (input.read(buffer).also { read = it } != -1) {
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                if (total > 0) onProgress(downloaded.toFloat() / total.toFloat())
+                            }
+                        }
                     }
                 }
+            } catch (e: UpdateException) {
+                destination.delete()
+                throw e
+            } catch (e: Exception) {
+                destination.delete()
+                throw UpdateException("Unduhan gagal: ${e.message ?: "tidak ada koneksi"}.")
             }
-        }
-
-        activeDownloadReceiver?.let { prev ->
-            try {
-                context.unregisterReceiver(prev)
-            } catch (_: Exception) {}
-        }
-        activeDownloadReceiver = onComplete
-
-        try {
-            androidx.core.content.ContextCompat.registerReceiver(
-                context,
-                onComplete,
-                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                androidx.core.content.ContextCompat.RECEIVER_EXPORTED
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Unable to register download receiver: ${e.message}")
-        }
-
-        val downloadId = try {
-            downloadManager.enqueue(request)
-        } catch (e: Exception) {
-            Log.e(TAG, "Unable to enqueue update download: ${e.message}")
-            try {
-                context.unregisterReceiver(onComplete)
-            } catch (_: Exception) {}
-            if (activeDownloadReceiver === onComplete) {
-                activeDownloadReceiver = null
+            if (!destination.exists() || destination.length() <= 0L) {
+                destination.delete()
+                throw UpdateException("File unduhan kosong atau rusak.")
             }
-            openDownloadPage(updateInfo.downloadUrl)
-            return
+            val actualHash = computeSha256Hex(destination)
+            val expectedHash = info.expectedSha256
+            if (expectedHash.isNullOrBlank() || actualHash == null ||
+                !actualHash.equals(expectedHash, ignoreCase = true)
+            ) {
+                destination.delete()
+                throw UpdateException("Verifikasi gagal: sidik digital APK tidak cocok. File dihapus dan tidak diinstal.")
+            }
+            destination
         }
-        downloadIdRef.set(downloadId)
-    }
 
-    private fun isDownloadSuccessful(downloadManager: DownloadManager, downloadId: Long): Boolean {
-        return try {
-            downloadManager.query(DownloadManager.Query().setFilterById(downloadId))?.use { cursor ->
-                cursor.moveToFirst() &&
-                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
-                    DownloadManager.STATUS_SUCCESSFUL
-            } ?: false
-        } catch (e: Exception) {
-            Log.e(TAG, "Unable to query download status: ${e.message}")
-            false
-        }
-    }
-
-    private fun openDownloadPage(url: String) {
-        try {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Unable to open download page: ${e.message}")
-        }
+    fun openUnknownSourcesSettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     private fun ensureChannel(): NotificationManager? {
@@ -406,111 +321,6 @@ class UpdateManager private constructor(private val context: Context) {
             notificationManager.createNotificationChannel(channel)
         }
         return notificationManager
-    }
-
-    private fun showInstallNotification(updateInfo: UpdateInfo, file: File) {
-        val notificationManager = ensureChannel() ?: return
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID_UPDATE,
-            createInstallIntent(file),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_UPDATE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.update_ready_title))
-            .setContentText(context.getString(R.string.update_ready_text, updateInfo.versionName))
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(context.getString(R.string.update_ready_bigtext, updateInfo.versionName))
-            )
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .addAction(R.drawable.ic_notification, context.getString(R.string.update_install_now), pendingIntent)
-            .build()
-
-        notificationManager.notify(NOTIFICATION_ID_UPDATE, notification)
-    }
-
-    /** Android 8+ requires per-app permission before the package installer can be launched. */
-    private fun showInstallPermissionNotification(file: File) {
-        val notificationManager = ensureChannel() ?: return
-        val installPendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID_UPDATE,
-            createInstallIntent(file),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val settingsIntent = Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val settingsPendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID_UPDATE + 1,
-            settingsIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_UPDATE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.update_permission_title))
-            .setContentText(context.getString(R.string.update_permission_text))
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(context.getString(R.string.update_permission_text))
-            )
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setAutoCancel(true)
-            .setContentIntent(settingsPendingIntent)
-            .addAction(
-                R.drawable.ic_notification,
-                context.getString(R.string.update_permission_title),
-                settingsPendingIntent
-            )
-            .build()
-
-        notificationManager.notify(NOTIFICATION_ID_UPDATE, notification)
-    }
-
-    private fun showDownloadFailedNotification() {
-        val notificationManager = ensureChannel() ?: return
-        val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_UPDATE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.update_available))
-            .setContentText(context.getString(R.string.update_download_failed))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
-        notificationManager.notify(NOTIFICATION_ID_UPDATE, notification)
-    }
-
-    private fun showVerificationFailedNotification(updateInfo: UpdateInfo) {
-        val notificationManager = ensureChannel() ?: return
-        val pageIntent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.releasePageUrl))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val pagePendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID_UPDATE + 2,
-            pageIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_UPDATE)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.update_verification_failed_title))
-            .setContentText(context.getString(R.string.update_verification_failed_text))
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(context.getString(R.string.update_verification_failed_text))
-            )
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(pagePendingIntent)
-            .build()
-        notificationManager.notify(NOTIFICATION_ID_UPDATE, notification)
     }
 
     private fun showUpdateAvailableNotification(updateInfo: UpdateInfo) {
@@ -561,7 +371,7 @@ class UpdateManager private constructor(private val context: Context) {
         }
     }
 
-    private fun installApk(file: File) {
+    fun installApk(file: File) {
         if (!file.exists()) return
         try {
             context.startActivity(createInstallIntent(file))
@@ -570,7 +380,7 @@ class UpdateManager private constructor(private val context: Context) {
         }
     }
 
-    private fun hasInstallPermission(): Boolean {
+    fun hasInstallPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 context.packageManager.canRequestPackageInstalls()
@@ -579,19 +389,6 @@ class UpdateManager private constructor(private val context: Context) {
             }
         } else {
             true
-        }
-    }
-
-    private fun isAppForeground(): Boolean {
-        return try {
-            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                ?: return false
-            val pid = Process.myPid()
-            activityManager.runningAppProcesses?.any {
-                it.pid == pid && it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-            } == true
-        } catch (_: Exception) {
-            false
         }
     }
 

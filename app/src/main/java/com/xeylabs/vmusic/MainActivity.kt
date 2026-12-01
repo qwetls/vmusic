@@ -474,10 +474,6 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
         availableUpdate?.let { updateInfo ->
             UpdateDialog(
                 updateInfo = updateInfo,
-                onDownloadClick = {
-                    availableUpdate = null
-                    UpdateManager.getInstance(context).startDownloadAndInstall(updateInfo)
-                },
                 onDismiss = {
                     availableUpdate = null
                 }
