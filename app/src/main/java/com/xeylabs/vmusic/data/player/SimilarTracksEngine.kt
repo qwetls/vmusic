@@ -27,8 +27,10 @@ import kotlin.math.min
  *           single, music, song).
  *   Duration: candidate within 20 percent of the seed duration +10, else
  *           within 30 seconds +5. Only when both durations are above zero.
- *   Favorites and downloads: candidate is a favorite +20; candidate is in
- *           the downloaded collection +10.
+ *   Favorites and downloads: candidate is a favorite +35; candidate is in
+ *           the downloaded collection +10. A liked song should usually win
+ *           over a merely similar unliked song, but a same-artist match at
+ *           +50 still leads when the liked song has no other similarity.
  *   Server order: +max(0, 10 - radioPosition), so YouTube's own Automix
  *           order still counts a little and breaks ties toward the server.
  *           Library tracks carry NO_SERVER_POSITION, so they never receive
@@ -113,7 +115,7 @@ object SimilarTracksEngine {
         }
 
         if (candidate.id in context.favoriteIds) {
-            total += 20
+            total += 35
         }
         if (candidate.id in context.downloadedIds) {
             total += 10

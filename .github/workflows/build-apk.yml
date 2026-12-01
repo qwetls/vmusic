@@ -120,6 +120,8 @@ jobs:
 
           - **Lagu yang di-dislike tidak masuk Related atau Up Next**:
             - Tombol jempol ke bawah di full player selama ini ternyata cuma tombol skip kedua, tidak ada yang dicatat. Sekarang menekan tombol itu benar-benar menyimpan lagu ke daftar dislike, dan lagu itu tidak akan pernah muncul lagi di daftar "Similar songs" maupun antrean Up Next. Daftar dislike tersimpan di HP dan tetap berlaku setelah app ditutup. Catatan: belum ada tombol untuk membatalkan dislike, dan lagu yang sudah terlanjur masuk antrean sebelum di-dislike tetap dimainkan sampai gilirannya habis.
+          - **Lagu yang di-like kini lebih berpengaruh di antrean**:
+            - Bobot lagu favorit dalam penilaian lagu berikutnya naik dari +20 jadi +35, supaya lagu kesukaanmu lebih sering menang atas lagu yang cuma mirip. Lagu dengan artis yang sama (+50) tetap di depan kalau lagu yang di-like tidak punya kemiripan lain.
 
           - **Full player kini mewah**:
             - Background kini menyala dari warna sampul lagu yang sedang diputar (gradient + glow lembut di belakang artwork), bukan lagi hitam datar. Aksen emas champagne menggantikan ungu di badge V-Spatial, pill aksi yang aktif, progress bar, dan cincin tombol play yang kini bercahaya. Judul lagu lebih besar dengan jarak huruf lebih lebar, nama artis dibuat lebih redup supaya hierarki jelas. Pill aksi (Save, Download, Share, Radio, V-Spatial) kini kaca tembus pandang dengan border tipis. Progress bar lebih tipis dengan isian gradient emas dan titik menyala di ujungnya; artwork bersudut lebih bulat dengan bayangan lembut warna sampul, seperti kartu mengambang.
