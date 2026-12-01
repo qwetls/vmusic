@@ -448,6 +448,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
                     repeatMode = repeatMode,
                     onPlayPauseClick = { viewModel.togglePlayPause() },
                     onSkipNextClick = { viewModel.skipNext() },
+                    onDislikeClick = { viewModel.dislikeCurrentTrack() },
                     onSkipPreviousClick = { viewModel.skipPrevious() },
                     onShuffleClick = { viewModel.toggleShuffle() },
                     onRepeatClick = { viewModel.toggleRepeat() },

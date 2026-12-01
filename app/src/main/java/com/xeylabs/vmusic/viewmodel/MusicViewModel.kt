@@ -131,6 +131,52 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _favorites = MutableStateFlow<List<Track>>(emptyList())
     val favorites = _favorites.asStateFlow()
 
+    private val dislikePrefs = getApplication<Application>().getSharedPreferences("vmusic_dislikes", Context.MODE_PRIVATE)
+
+    private val _dislikedIds = MutableStateFlow<Set<String>>(emptySet())
+    val dislikedIds = _dislikedIds.asStateFlow()
+
+    private fun loadStoredDislikedIds(): Set<String> {
+        val jsonStr = JsonBackupPrefs.readJsonArray(dislikePrefs, "dislike_list") ?: return emptySet()
+        return try {
+            val arr = JSONArray(jsonStr)
+            val set = HashSet<String>()
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotBlank()) set.add(id)
+            }
+            set
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun saveStoredDislikedIds(ids: Set<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val arr = JSONArray()
+                ids.forEach { arr.put(it) }
+                JsonBackupPrefs.writeJsonArray(dislikePrefs, "dislike_list", arr.toString())
+            } catch (e: Exception) {
+                Log.e("VmusicVM", "Save dislikes error: ${e.message}")
+            }
+        }
+    }
+
+    fun dislikeCurrentTrack() {
+        val current = _currentTrack.value ?: queueManager.currentTrack.value ?: return
+        if (current.id.isBlank()) {
+            skipNext()
+            return
+        }
+        val updated = _dislikedIds.value + current.id
+        if (updated != _dislikedIds.value) {
+            _dislikedIds.value = updated
+            saveStoredDislikedIds(updated)
+        }
+        skipNext()
+    }
+
     private fun loadStoredFavorites(): List<Track> {
         val jsonStr = JsonBackupPrefs.readJsonArray(favPrefs, "fav_list") ?: return emptyList()
         return try {
@@ -353,7 +399,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             favoriteIds = _favorites.value.mapTo(HashSet()) { it.id },
             recentIds = recentlyPlayed.value.map { it.id },
             downloadedIds = offlineTracks.value.mapTo(HashSet()) { it.track.id },
-            queueArtist = queueManager.queueState.value.lastOrNull()?.artist
+            queueArtist = queueManager.queueState.value.lastOrNull()?.artist,
+            dislikedIds = _dislikedIds.value
         )
     }
 
@@ -373,8 +420,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private fun mergeWithFamiliar(radio: List<Track>, seed: Track?): List<Pair<Track, Int>> {
         val merged = radio + familiarPool(seed?.id)
         val seenIds = HashSet<String>()
+        val dislikedIds = _dislikedIds.value
         val positioned = ArrayList<Pair<Track, Int>>(merged.size)
         merged.forEachIndexed { index, track ->
+            if (track.id in dislikedIds) return@forEachIndexed
             if (!seenIds.add(track.id)) return@forEachIndexed
             val position = if (index < radio.size) index else SimilarTracksEngine.NO_SERVER_POSITION
             positioned.add(track to position)
@@ -592,6 +641,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (storedFavs.isNotEmpty() && _favorites.value.isEmpty()) {
                 _favorites.value = storedFavs
             }
+            _dislikedIds.value = loadStoredDislikedIds()
         }
         try {
             val filter = IntentFilter().apply {

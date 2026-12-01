@@ -153,6 +153,7 @@ fun FullPlayerSheet(
     repeatMode: Int = Player.REPEAT_MODE_OFF,
     onPlayPauseClick: () -> Unit,
     onSkipNextClick: () -> Unit,
+    onDislikeClick: () -> Unit = onSkipNextClick,
     onSkipPreviousClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onRepeatClick: () -> Unit,
@@ -776,7 +777,7 @@ fun FullPlayerSheet(
                                 modifier = Modifier
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSkipNextClick()
+                                        onDislikeClick()
                                     }
                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center

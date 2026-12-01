@@ -42,6 +42,12 @@ import kotlin.math.min
  * the original merged order. Dedup (same id, same normalized title) is NOT
  * done here; the call sites keep their existing dedup filters and only the
  * resulting order changes.
+ *
+ * Disliked tracks never come back: rankPositioned() drops every candidate
+ * whose id is in context.dislikedIds before scoring, so no score can ever
+ * let one through. The call sites also drop disliked tracks when merging
+ * the familiar pool, which covers the unranked path used when there is no
+ * seed track.
  */
 object SimilarTracksEngine {
 
@@ -49,7 +55,8 @@ object SimilarTracksEngine {
         val favoriteIds: Set<String> = emptySet(),
         val recentIds: List<String> = emptyList(),
         val downloadedIds: Set<String> = emptySet(),
-        val queueArtist: String? = null
+        val queueArtist: String? = null,
+        val dislikedIds: Set<String> = emptySet()
     )
 
     const val NO_SERVER_POSITION: Int = 100
@@ -130,8 +137,13 @@ object SimilarTracksEngine {
     }
 
     fun rankPositioned(seed: Track, positioned: List<Pair<Track, Int>>, context: SimilarContext): List<Track> {
-        if (positioned.size <= 1) return positioned.map { it.first }
-        return positioned.sortedWith(compareByDescending<Pair<Track, Int>> { score(seed, it.first, it.second, context) })
+        val allowed = if (context.dislikedIds.isEmpty()) {
+            positioned
+        } else {
+            positioned.filter { it.first.id !in context.dislikedIds }
+        }
+        if (allowed.size <= 1) return allowed.map { it.first }
+        return allowed.sortedWith(compareByDescending<Pair<Track, Int>> { score(seed, it.first, it.second, context) })
             .map { it.first }
     }
 
