@@ -11,8 +11,8 @@ android {
         applicationId = "com.xeylabs.vmusic"
         minSdk = 26
         targetSdk = 34
-        versionCode = 75
-        versionName = "3.10.0"
+        versionCode = 76
+        versionName = "3.11.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

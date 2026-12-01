@@ -116,8 +116,10 @@ jobs:
           VERSION_NAME: ${{ steps.apk.outputs.version }}
         run: |
           cat > RELEASE_NOTES.md <<'EOF'
-          ## vmusic v3.10.0 — Similar next tracks & Tentang Kami
+          ## vmusic v3.11.0 — In-app update download
 
+          - **Update kini diunduh di dalam app**:
+            - Dialog update tidak lagi melempar unduhan ke DownloadManager sistem: ketuk "Perbarui", dialog tetap terbuka dengan bar progres dan persen yang berjalan, lalu APK diverifikasi sidik digital SHA-256-nya sebelum tombol "Pasang Sekarang" muncul. Kalau izin pasang dari sumber tak dikenal belum nyala, dialog memberi tombol ke pengaturannya; kalau unduhan gagal, ada tombol coba lagi.
           - **Lagu berikutnya kini dipilih algoritma kemiripan**:
             - Begitu antrean mau habis, app menilai sendiri tiap calon lagu dari radio dan trending, bukan sekadar ikut urutan server: artis sama, kata judul yang nyambung, durasi yang dekat, lagu favorit dan yang baru diputar diberi bobot; lagu yang barusan diputar diturunkan nilainya supaya tidak keulang, dan artis yang sama tidak dibiarkan beruntun. Daftar "Similar songs" di pemutar memakai urutan yang sama dengan antrean.
           - **Tentang Kami di Settings**:
@@ -177,7 +179,7 @@ jobs:
             "${{ steps.apk.outputs.arm32_path }}.sha256" \
             "${{ steps.apk.outputs.debug_path }}" \
             "${{ steps.apk.outputs.debug_path }}.sha256" \
-            --title "vmusic $RELEASE_TAG (Similar next tracks & Tentang Kami)" \
+            --title "vmusic $RELEASE_TAG (In-app update download)" \
             --notes-file RELEASE_NOTES.md \
             --latest
 
