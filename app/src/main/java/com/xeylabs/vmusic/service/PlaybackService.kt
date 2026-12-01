@@ -920,39 +920,86 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun similarContext(): SimilarTracksEngine.SimilarContext {
-        val favoriteIds = HashSet<String>()
-        runCatching {
+    private fun loadFavoriteTracks(): List<Track> {
+        return try {
             val prefs = getSharedPreferences("vmusic_favorites", Context.MODE_PRIVATE)
-            val raw = JsonBackupPrefs.readJsonArray(prefs, "fav_list") ?: return@runCatching
+            val raw = JsonBackupPrefs.readJsonArray(prefs, "fav_list") ?: return emptyList()
             val arr = JSONArray(raw)
+            val list = ArrayList<Track>()
             for (i in 0 until arr.length()) {
-                arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { favoriteIds.add(it) }
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id")
+                if (id.isBlank()) continue
+                list.add(
+                    Track(
+                        id = id,
+                        url = obj.optString("url"),
+                        title = obj.optString("title"),
+                        artist = obj.optString("artist"),
+                        thumbnailUrl = obj.optString("thumbnailUrl"),
+                        durationSeconds = obj.optLong("durationSeconds", 0L),
+                        isFavorite = true
+                    )
+                )
             }
+            list
+        } catch (_: Exception) {
+            emptyList()
         }
+    }
+
+    private fun similarContext(favoriteTracks: List<Track>): SimilarTracksEngine.SimilarContext {
         return SimilarTracksEngine.SimilarContext(
-            favoriteIds = favoriteIds,
+            favoriteIds = favoriteTracks.mapTo(HashSet()) { it.id },
             recentIds = HistoryStore.getInstance(this).recentlyPlayed.value.map { it.id },
+            downloadedIds = OfflineMusicManager.getInstance(this).offlineTracks.value.mapTo(HashSet()) { it.track.id },
             queueArtist = PlayerQueueManager.queueState.value.lastOrNull()?.artist
         )
     }
 
+    private fun familiarPool(seedId: String?, favoriteTracks: List<Track>): List<Track> {
+        val pool = ArrayList<Track>()
+        val seenIds = HashSet<String>()
+        fun addTrack(track: Track) {
+            if (track.id.isBlank()) return
+            if (seedId != null && track.id == seedId) return
+            if (seenIds.add(track.id)) pool.add(track)
+        }
+        favoriteTracks.forEach { addTrack(it) }
+        HistoryStore.getInstance(this).recentlyPlayed.value.take(30).forEach { addTrack(it) }
+        OfflineMusicManager.getInstance(this).offlineTracks.value.take(50).forEach { addTrack(it.track) }
+        return pool
+    }
+
+    private fun mergeWithFamiliar(radio: List<Track>, seed: Track?, favoriteTracks: List<Track>): List<Pair<Track, Int>> {
+        val merged = radio + familiarPool(seed?.id, favoriteTracks)
+        val seenIds = HashSet<String>()
+        val positioned = ArrayList<Pair<Track, Int>>(merged.size)
+        merged.forEachIndexed { index, track ->
+            if (!seenIds.add(track.id)) return@forEachIndexed
+            val position = if (index < radio.size) index else SimilarTracksEngine.NO_SERVER_POSITION
+            positioned.add(track to position)
+        }
+        return positioned
+    }
+
     private fun appendUniqueRadioTracks(candidates: List<Track>) {
         if (candidates.isEmpty()) return
+        val seed = PlayerQueueManager.currentTrack.value
+        val favoriteTracks = loadFavoriteTracks()
+        val positioned = mergeWithFamiliar(candidates, seed, favoriteTracks)
         val currentQ = PlayerQueueManager.queueState.value
         val existingIds = currentQ.mapTo(HashSet()) { it.id }
         val existingTitles = currentQ.mapNotNullTo(HashSet()) {
             com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(it.title).takeIf(String::isNotEmpty)
         }
-        val uniqueRadio = candidates.filter { cand ->
-            if (cand.id in existingIds) false
-            else {
-                val tk = com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(cand.title)
-                tk.isEmpty() || existingTitles.add(tk)
-            }
+        val uniqueRadio = ArrayList<Pair<Track, Int>>(positioned.size)
+        for ((cand, position) in positioned) {
+            if (cand.id in existingIds) continue
+            val tk = com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(cand.title)
+            if (tk.isEmpty() || existingTitles.add(tk)) uniqueRadio.add(cand to position)
         }
-        val seed = PlayerQueueManager.currentTrack.value
-        val ordered = if (seed != null) SimilarTracksEngine.rank(seed, uniqueRadio, similarContext()) else uniqueRadio
+        val ordered = if (seed != null) SimilarTracksEngine.rank(seed, uniqueRadio, similarContext(favoriteTracks)) else uniqueRadio.map { it.first }
         ordered.forEach { PlayerQueueManager.addToQueue(it) }
     }
 

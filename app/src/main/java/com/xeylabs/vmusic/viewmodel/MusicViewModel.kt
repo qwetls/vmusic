@@ -352,27 +352,55 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         return SimilarTracksEngine.SimilarContext(
             favoriteIds = _favorites.value.mapTo(HashSet()) { it.id },
             recentIds = recentlyPlayed.value.map { it.id },
+            downloadedIds = offlineTracks.value.mapTo(HashSet()) { it.track.id },
             queueArtist = queueManager.queueState.value.lastOrNull()?.artist
         )
     }
 
+    private fun familiarPool(seedId: String?): List<Track> {
+        val pool = ArrayList<Track>()
+        val seenIds = HashSet<String>()
+        fun addTrack(track: Track) {
+            if (track.id.isBlank()) return
+            if (seedId != null && track.id == seedId) return
+            if (seenIds.add(track.id)) pool.add(track)
+        }
+        _favorites.value.forEach { addTrack(it) }
+        recentlyPlayed.value.take(30).forEach { addTrack(it) }
+        offlineTracks.value.take(50).forEach { addTrack(it.track) }
+        return pool
+    }
+
+    private fun mergeWithFamiliar(radio: List<Track>, seed: Track?): List<Pair<Track, Int>> {
+        val merged = radio + familiarPool(seed?.id)
+        val seenIds = HashSet<String>()
+        val positioned = ArrayList<Pair<Track, Int>>(merged.size)
+        merged.forEachIndexed { index, track ->
+            if (!seenIds.add(track.id)) return@forEachIndexed
+            val position = if (index < radio.size) index else SimilarTracksEngine.NO_SERVER_POSITION
+            positioned.add(track to position)
+        }
+        return positioned
+    }
+
     private fun appendRadioTracks(candidates: List<Track>) {
         if (candidates.isEmpty()) return
+        val seed = queueManager.currentTrack.value
+        val positioned = mergeWithFamiliar(candidates, seed)
         val currentQ = queueManager.queueState.value
         val existingIds = currentQ.mapTo(HashSet()) { it.id }
         val existingTitles = currentQ.mapNotNullTo(HashSet()) {
             com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(it.title).takeIf(String::isNotEmpty)
         }
-        val fresh = ArrayList<Track>(candidates.size)
-        for (cand in candidates) {
+        val fresh = ArrayList<Pair<Track, Int>>(positioned.size)
+        for ((cand, position) in positioned) {
             if (cand.id in existingIds) continue
             val titleKey = com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(cand.title)
             if (titleKey.isNotEmpty() && !existingTitles.add(titleKey)) continue
-            fresh.add(cand)
+            fresh.add(cand to position)
         }
         if (fresh.isNotEmpty()) {
-            val seed = queueManager.currentTrack.value
-            val ordered = if (seed != null) SimilarTracksEngine.rank(seed, fresh, similarContext()) else fresh
+            val ordered = if (seed != null) SimilarTracksEngine.rank(seed, fresh, similarContext()) else fresh.map { it.first }
             ordered.forEach { queueManager.addToQueue(it) }
         }
     }
@@ -486,7 +514,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1800L)
                 val radioTracks = repository.getRadioTracks(track.id)
                 if (radioTracks.isNotEmpty()) {
-                    _relatedTracks.value = SimilarTracksEngine.rank(track, radioTracks, similarContext())
+                    _relatedTracks.value = SimilarTracksEngine.rank(track, mergeWithFamiliar(radioTracks, track), similarContext())
                     val remaining = queueManager.queueState.value.size - queueManager.currentIndex.value
                     if (queueManager.queueState.value.size <= 2 || remaining <= 3) {
                         appendRadioTracks(radioTracks)

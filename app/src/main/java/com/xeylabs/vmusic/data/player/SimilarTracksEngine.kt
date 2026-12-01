@@ -6,10 +6,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * SimilarTracksEngine ranks a YouTube Music Automix Radio (or trending fallback)
- * candidate list by how similar each candidate is to the track that is playing
- * now. Scoring is fully on-device and deterministic: the same seed, candidates
- * and context always produce the same order.
+ * SimilarTracksEngine ranks the next-track candidate list by how similar each
+ * candidate is to the track that is playing now. Candidates come from two
+ * sources: YouTube Music Automix Radio (or the trending fallback) and the
+ * user's own library (favorites, recently played, downloaded tracks). Scoring
+ * is fully on-device and deterministic: the same seed, candidates and
+ * context always produce the same order.
  *
  * Scoring weights (applied in score(), summed into one integer):
  *   Artist: exact artist match (normalized, case and whitespace insensitive)
@@ -22,16 +24,19 @@ import kotlin.math.min
  *   Duration: candidate within 20 percent of the seed duration +10, else
  *           within 30 seconds +5. Only when both durations are above zero.
  *   Favorites and recents: candidate is a favorite +20; candidate id appears
- *           in the recent list +10.
+ *           in the recent list +10; candidate is in the downloaded
+ *           collection +10.
  *   Server order: +max(0, 10 - radioPosition), so YouTube's own Automix
  *           order still counts a little and breaks ties toward the server.
+ *           Library tracks carry NO_SERVER_POSITION, so they never receive
+ *           a server bonus and win only on similarity and familiarity.
  *   Penalties: candidate id in the most recent 20 recent ids -40, to avoid
  *           immediate repeats; candidate artist equal to the artist of the
  *           track that will play right before it (context.queueArtist) -15,
  *           to avoid same-artist runs.
  *
  * rank() performs a stable sort by score descending, so equal scores keep
- * the original server order. Dedup (same id, same normalized title) is NOT
+ * the original merged order. Dedup (same id, same normalized title) is NOT
  * done here; the call sites keep their existing dedup filters and only the
  * resulting order changes.
  */
@@ -40,8 +45,11 @@ object SimilarTracksEngine {
     data class SimilarContext(
         val favoriteIds: Set<String> = emptySet(),
         val recentIds: List<String> = emptyList(),
+        val downloadedIds: Set<String> = emptySet(),
         val queueArtist: String? = null
     )
+
+    const val NO_SERVER_POSITION: Int = 100
 
     private val NOISE_TOKENS = setOf(
         "official", "video", "audio", "lyric", "lyrics", "remix", "cover",
@@ -100,6 +108,9 @@ object SimilarTracksEngine {
         if (candidate.id in context.recentIds) {
             total += 10
         }
+        if (candidate.id in context.downloadedIds) {
+            total += 10
+        }
 
         total += max(0, 10 - radioPosition)
 
@@ -115,10 +126,13 @@ object SimilarTracksEngine {
     }
 
     fun rank(seed: Track, candidates: List<Track>, context: SimilarContext): List<Track> {
-        if (candidates.size <= 1) return candidates
-        return candidates.mapIndexed { index, track -> IndexedValue(index, track) }
-            .sortedWith(compareByDescending<IndexedValue<Track>> { score(seed, it.value, it.index, context) })
-            .map { it.value }
+        return rank(seed, candidates.mapIndexed { index, track -> track to index }, context)
+    }
+
+    fun rank(seed: Track, positioned: List<Pair<Track, Int>>, context: SimilarContext): List<Track> {
+        if (positioned.size <= 1) return positioned.map { it.first }
+        return positioned.sortedWith(compareByDescending<Pair<Track, Int>> { score(seed, it.first, it.second, context) })
+            .map { it.first }
     }
 
     fun pickNext(seed: Track, candidates: List<Track>, context: SimilarContext): Track? {
