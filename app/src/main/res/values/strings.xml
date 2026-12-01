@@ -246,6 +246,8 @@ You</string>
     <string name="settings_update_latest">vmusic is up to date!</string>
     <string name="settings_update_found">New version found: v%1$s</string>
     <string name="settings_about_desc">Open source, zero ads &amp; ultra lightweight</string>
+    <string name="settings_about_us">About Us</string>
+    <string name="settings_about_us_body">vmusic is made by XEY Labs, a technology lab under Xey Company. We build lightweight, ad-free, open source apps.</string>
 
     <!-- Update Dialog -->
     <string name="update_available">Update Available</string>

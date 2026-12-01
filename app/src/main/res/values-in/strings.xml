@@ -246,6 +246,8 @@ Untukmu</string>
     <string name="settings_update_latest">vmusic sudah versi terbaru!</string>
     <string name="settings_update_found">Versi baru ditemukan: v%1$s</string>
     <string name="settings_about_desc">Open source, tanpa iklan &amp; super ringan</string>
+    <string name="settings_about_us">Tentang Kami</string>
+    <string name="settings_about_us_body">vmusic dibuat oleh XEY Labs, lab teknologi di bawah Xey Company. Kami membangun aplikasi yang ringan, tanpa iklan, dan open source.</string>
 
     <!-- Update Dialog -->
     <string name="update_available">Pembaruan Tersedia</string>

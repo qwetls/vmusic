@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
@@ -154,6 +155,7 @@ fun SettingsDialog(
     var showAppLangPicker by remember { mutableStateOf(false) }
     var showLyricsLangPicker by remember { mutableStateOf(false) }
     var showEffectsPresetPicker by remember { mutableStateOf(false) }
+    var showAboutUsDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
 
@@ -585,6 +587,13 @@ fun SettingsDialog(
                                 }
                             }
                         )
+                        SettingsRowDivider()
+                        SettingsActionRow(
+                            icon = Icons.Outlined.Group,
+                            title = stringResource(R.string.settings_about_us),
+                            subtitle = "XEY Labs",
+                            onClick = { showAboutUsDialog = true }
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -883,6 +892,33 @@ fun SettingsDialog(
             },
             confirmButton = {
                 TextButton(onClick = { showEffectsPresetPicker = false }) {
+                    Text(stringResource(R.string.action_close), color = colors.textPrimary)
+                }
+            }
+        )
+    }
+
+    if (showAboutUsDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutUsDialog = false },
+            containerColor = colors.surface,
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_about_us),
+                    style = Typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.settings_about_us_body),
+                    style = Typography.bodyMedium,
+                    color = colors.textPrimary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutUsDialog = false }) {
                     Text(stringResource(R.string.action_close), color = colors.textPrimary)
                 }
             }
