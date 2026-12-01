@@ -399,7 +399,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             fresh.add(cand to position)
         }
         if (fresh.isNotEmpty()) {
-            val ordered = if (seed != null) SimilarTracksEngine.rank(seed, fresh, similarContext()) else fresh.map { it.first }
+            val ordered = if (seed != null) SimilarTracksEngine.rankPositioned(seed, fresh, similarContext()) else fresh.map { it.first }
             ordered.forEach { queueManager.addToQueue(it) }
         }
     }
@@ -513,7 +513,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1800L)
                 val radioTracks = repository.getRadioTracks(track.id)
                 if (radioTracks.isNotEmpty()) {
-                    _relatedTracks.value = SimilarTracksEngine.rank(track, mergeWithFamiliar(radioTracks, track), similarContext())
+                    _relatedTracks.value = SimilarTracksEngine.rankPositioned(track, mergeWithFamiliar(radioTracks, track), similarContext())
                     val remaining = queueManager.queueState.value.size - queueManager.currentIndex.value
                     if (queueManager.queueState.value.size <= 2 || remaining <= 3) {
                         appendRadioTracks(radioTracks)

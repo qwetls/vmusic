@@ -998,7 +998,7 @@ class PlaybackService : MediaSessionService() {
             val tk = com.xeylabs.vmusic.data.native.VmusicNativeCore.normalizeSongTitleKey(cand.title)
             if (tk.isEmpty() || existingTitles.add(tk)) uniqueRadio.add(cand to position)
         }
-        val ordered = if (seed != null) SimilarTracksEngine.rank(seed, uniqueRadio, similarContext(favoriteTracks)) else uniqueRadio.map { it.first }
+        val ordered = if (seed != null) SimilarTracksEngine.rankPositioned(seed, uniqueRadio, similarContext(favoriteTracks)) else uniqueRadio.map { it.first }
         ordered.forEach { PlayerQueueManager.addToQueue(it) }
     }
 
