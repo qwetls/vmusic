@@ -126,10 +126,10 @@ object SimilarTracksEngine {
     }
 
     fun rank(seed: Track, candidates: List<Track>, context: SimilarContext): List<Track> {
-        return rank(seed, candidates.mapIndexed { index, track -> track to index }, context)
+        return rankPositioned(seed, candidates.mapIndexed { index, track -> track to index }, context)
     }
 
-    fun rank(seed: Track, positioned: List<Pair<Track, Int>>, context: SimilarContext): List<Track> {
+    fun rankPositioned(seed: Track, positioned: List<Pair<Track, Int>>, context: SimilarContext): List<Track> {
         if (positioned.size <= 1) return positioned.map { it.first }
         return positioned.sortedWith(compareByDescending<Pair<Track, Int>> { score(seed, it.first, it.second, context) })
             .map { it.first }
